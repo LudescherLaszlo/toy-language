@@ -9,12 +9,12 @@ public class MyDictionary<K, V> implements IDictionary<K, V> {
     private final Map<K, V> dictionary = new HashMap<>();
 
     @Override
-    public boolean isDefined(K key) {
+    public synchronized boolean isDefined(K key) {
         return dictionary.containsKey(key);
     }
 
     @Override
-    public V lookup(K key) throws ADTException {
+    public synchronized V lookup(K key) throws ADTException {
         if (!isDefined(key)) {
             throw new ADTException("Key '" + key + "' is not defined in the dictionary.");
         }
@@ -22,12 +22,12 @@ public class MyDictionary<K, V> implements IDictionary<K, V> {
     }
 
     @Override
-    public void put(K key, V value) {
+    public synchronized void put(K key, V value) {
         dictionary.put(key, value);
     }
 
     @Override
-    public void update(K key, V value) throws ADTException {
+    public synchronized void update(K key, V value) throws ADTException {
         if (!isDefined(key)) {
             throw new ADTException("Key '" + key + "' is not defined. Cannot update.");
         }
@@ -35,7 +35,7 @@ public class MyDictionary<K, V> implements IDictionary<K, V> {
     }
 
     @Override
-    public void remove(K key) throws ADTException {
+    public synchronized void remove(K key) throws ADTException {
         if (!isDefined(key)) {
             throw new ADTException("Key '" + key + "' is not defined. Cannot remove.");
         }
@@ -43,12 +43,19 @@ public class MyDictionary<K, V> implements IDictionary<K, V> {
     }
 
     @Override
-    public Map<K, V> toMap() {
+    public synchronized Map<K, V> toMap() {
         return Map.copyOf(dictionary);
     }
 
     @Override
-    public String toString() {
+    public synchronized IDictionary<K, V> copy() {
+        MyDictionary<K, V> copy = new MyDictionary<>();
+        dictionary.forEach(copy::put);
+        return copy;
+    }
+
+    @Override
+    public synchronized String toString() {
         return dictionary.toString();
     }
 }

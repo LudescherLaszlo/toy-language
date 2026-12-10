@@ -55,4 +55,25 @@ class MyDictionaryTest {
         dict.put("c", 30);
         assertFalse(copy.containsKey("c"));
     }
+
+    @Test
+    void copyIsIndependentFromOriginalInBothDirections() throws ADTException {
+        dict.put("a", 10);
+        dict.put("b", 20);
+
+        IDictionary<String, Integer> copy = dict.copy();
+
+        assertNotSame(dict, copy);
+        assertEquals(Map.of("a", 10, "b", 20), copy.toMap());
+
+        copy.put("c", 30);
+        copy.update("a", 11);
+        copy.remove("b");
+        assertEquals(Map.of("a", 10, "b", 20), dict.toMap());
+
+        dict.put("d", 40);
+        dict.update("a", 12);
+        dict.remove("b");
+        assertEquals(Map.of("a", 11, "c", 30), copy.toMap());
+    }
 }
