@@ -203,8 +203,8 @@ class ControllerTest {
     }
 
     @Test
-    void example11CollectsUnreachableHeapLocation() throws Exception {
-        PrgState state = run(Examples.EX11);
+    void example12CollectsUnreachableHeapLocation() throws Exception {
+        PrgState state = run(Examples.EX12);
 
         assertEquals(List.of(new IntValue(30)), state.getOut().toList());
         assertEquals(Map.of(2, new IntValue(30)), state.getHeap().getContent());
@@ -215,6 +215,42 @@ class ControllerTest {
         String lastState = entries[entries.length - 1];
         assertTrue(lastState.contains("Heap:\n2 --> 30\n"));
         assertFalse(lastState.contains("1 --> 20"));
+    }
+
+    @Test
+    void example11ForksWithIndependentSymbolTablesAndSharedHeap() throws Exception {
+        state = PrgState.of(Examples.EX11);
+        Repository repository = new Repository(state, dir.resolve("fork-example-log.txt").toString());
+
+        new Controller(repository, false).allStep();
+
+        assertEquals(List.of(10, 30, 30, 32), state.getOut().toList().stream()
+                .map(value -> ((IntValue) value).val())
+                .sorted()
+                .toList());
+        assertEquals(Map.of(1, new IntValue(30)), state.getHeap().getContent());
+        assertEquals(new IntValue(10), state.getSymTable().lookup("v"));
+        assertEquals(new RefValue(1, new IntType()), state.getSymTable().lookup("a"));
+
+        PrgState child = repository.getPrgList().stream()
+                .filter(prg -> prg.getId() != state.getId())
+                .findFirst()
+                .orElseThrow();
+        assertEquals(new IntValue(32), child.getSymTable().lookup("v"));
+        assertEquals(new RefValue(1, new IntType()), child.getSymTable().lookup("a"));
+
+        String log = Files.readString(dir.resolve("fork-example-log.txt")).replace("\r\n", "\n");
+        List<String> ids = log.lines()
+                .filter(line -> line.startsWith("Id: "))
+                .map(line -> line.substring("Id: ".length()))
+                .distinct()
+                .toList();
+        assertEquals(2, ids.size());
+        String[] entries = log.split("(?m)(?=^Id: )");
+        assertTrue(entries.length > 0);
+        for (String entry : entries) {
+            assertTrue(entry.startsWith("Id: "));
+        }
     }
 
     @Test
