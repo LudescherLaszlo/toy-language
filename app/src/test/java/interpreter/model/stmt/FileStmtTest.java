@@ -3,7 +3,6 @@ package interpreter.model.stmt;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +10,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,9 +48,9 @@ class FileStmtTest {
         Files.writeString(file, "input");
         var fileName = new StringValue(file.toString());
 
-        PrgState result = new OpenRFileStmt(new ValueExp(fileName)).execute(state);
+        Optional<PrgState> result = new OpenRFileStmt(new ValueExp(fileName)).execute(state);
 
-        assertSame(state, result);
+        assertEquals(Optional.empty(), result);
         assertTrue(state.getFileTable().isDefined(fileName));
         assertNotNull(state.getFileTable().lookup(fileName));
     }

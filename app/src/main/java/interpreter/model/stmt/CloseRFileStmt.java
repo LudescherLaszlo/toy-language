@@ -2,6 +2,7 @@ package interpreter.model.stmt;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.util.Optional;
 
 import interpreter.exceptions.MyException;
 import interpreter.exceptions.StatementException;
@@ -11,7 +12,7 @@ import interpreter.model.value.StringValue;
 
 public record CloseRFileStmt(IExp exp) implements IStmt {
     @Override
-    public PrgState execute(PrgState state) throws MyException {
+    public Optional<PrgState> execute(PrgState state) throws MyException {
         var value = exp.eval(state.getSymTable(), state.getHeap());
         if (!(value instanceof StringValue fileName)) {
             throw new StatementException("closeRFile: " + exp + " is not a string");
@@ -27,7 +28,7 @@ public record CloseRFileStmt(IExp exp) implements IStmt {
             throw new StatementException("closeRFile: cannot close " + fileName + ": " + e.getMessage());
         }
         state.getFileTable().remove(fileName);
-        return state;
+        return Optional.empty();
     }
 
     @Override

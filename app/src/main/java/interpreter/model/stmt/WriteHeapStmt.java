@@ -1,5 +1,7 @@
 package interpreter.model.stmt;
 
+import java.util.Optional;
+
 import interpreter.exceptions.MyException;
 import interpreter.exceptions.StatementException;
 import interpreter.model.PrgState;
@@ -9,7 +11,7 @@ import interpreter.model.value.RefValue;
 
 public record WriteHeapStmt(String varName, IExp exp) implements IStmt { // S12
     @Override
-    public PrgState execute(PrgState state) throws MyException {
+    public Optional<PrgState> execute(PrgState state) throws MyException {
         var symTable = state.getSymTable();
         if (!symTable.isDefined(varName)) {
             throw new StatementException("wH: " + varName + " is not declared");
@@ -31,7 +33,7 @@ public record WriteHeapStmt(String varName, IExp exp) implements IStmt { // S12
         }
 
         heap.update(ref.address(), value);
-        return state;
+        return Optional.empty();
     }
 
     @Override
