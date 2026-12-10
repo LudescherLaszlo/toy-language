@@ -2,9 +2,12 @@ package interpreter.model;
 
 import java.io.BufferedReader;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+import interpreter.exceptions.MyException;
+import interpreter.exceptions.StatementException;
 import interpreter.model.adt.IDictionary;
 import interpreter.model.adt.IHeap;
 import interpreter.model.adt.IList;
@@ -18,6 +21,9 @@ import interpreter.model.value.IValue;
 import interpreter.model.value.StringValue;
 
 public class PrgState {
+    private final int id;
+    private static int nextId = 1;
+
     private IStack<IStmt> exeStack;
     private IDictionary<String, IValue> symTable;
     private IList<IValue> out;
@@ -25,8 +31,13 @@ public class PrgState {
     private IHeap heap;
     private final IStmt originalProgram;
 
+    private static synchronized int newId() {
+        return nextId++;
+    }
+
     public PrgState(IStack<IStmt> exeStack, IDictionary<String, IValue> symTable,
             IList<IValue> out, IDictionary<StringValue, BufferedReader> fileTable, IHeap heap, IStmt program) {
+        this.id = newId();
         this.exeStack = exeStack;
         this.symTable = symTable;
         this.out = out;
@@ -43,6 +54,22 @@ public class PrgState {
 
     public IStack<IStmt> getExeStack() {
         return exeStack;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public boolean isNotCompleted() {
+        return !exeStack.isEmpty();
+    }
+
+    public Optional<PrgState> oneStep() throws MyException {
+        if (exeStack.isEmpty()) {
+            throw new StatementException("program state stack is empty");
+        }
+        IStmt crtStmt = exeStack.pop();
+        return crtStmt.execute(this);
     }
 
     public IDictionary<String, IValue> getSymTable() {
@@ -86,7 +113,8 @@ public class PrgState {
     }
 
     public String toLogString() {
-        StringBuilder log = new StringBuilder("ExeStack:\n");
+        StringBuilder log = new StringBuilder("Id: ").append(id).append('\n')
+                .append("ExeStack:\n");
         for (IStmt stmt : exeStack.toList()) {
             log.append(stmt).append('\n');
         }
@@ -117,7 +145,8 @@ public class PrgState {
         String fileNames = fileTable.toMap().keySet().stream()
                 .map(StringValue::val)
                 .collect(Collectors.joining("\n"));
-        return "------------------------------------------------------\n" +
+        return "Id: " + id + "\n" +
+                "------------------------------------------------------\n" +
                 "Execution Stack:\n" + exeStack.toString() + "\n" +
                 "Symbol Table:\n" + symTable.toString() + "\n" +
                 "Output Console:\n" + out.toString() + "\n" +

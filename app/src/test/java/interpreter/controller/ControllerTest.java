@@ -91,7 +91,7 @@ class ControllerTest {
     void allStepLogsEveryStateInSectionOrder() throws MyException, IOException {
         PrgState state = run(Examples.EX1);
         String log = Files.readString(dir.resolve("log.txt")).replace("\r\n", "\n");
-        String[] entries = log.split("(?=ExeStack:)");
+        String[] entries = log.split("(?<=\\n)(?=Id: )");
 
         assertEquals(11, entries.length);
         assertEquals(11, log.split("ExeStack:", -1).length - 1);
@@ -106,13 +106,11 @@ class ControllerTest {
     @Test
     void oneStepOnEmptyStackThrowsException() throws ADTException {
         PrgState state = PrgState.of(Examples.EX1);
-        Controller controller = new Controller(new Repository(state, dir.resolve("log.txt").toString()), false);
         
         // Manually empty the stack to trigger the exception
         state.getExeStack().pop();
         
-        // Controller test: oneStep on an empty stack throws
-        assertThrows(StatementException.class, () -> controller.oneStep(state));
+        assertThrows(StatementException.class, state::oneStep);
     }
 
     @Test
@@ -187,7 +185,7 @@ class ControllerTest {
 
         assertEquals(List.of(new IntValue(20)), state.getOut().toList());
         String log = Files.readString(dir.resolve("log.txt")).replace("\r\n", "\n");
-        String[] entries = log.split("(?=ExeStack:)");
+        String[] entries = log.split("(?<=\\n)(?=Id: )");
         String lastState = entries[entries.length - 1];
         assertTrue(lastState.contains("Heap:"));
         assertTrue(lastState.contains("1 --> 20"));
@@ -211,7 +209,7 @@ class ControllerTest {
 
         String log = Files.readString(dir.resolve("log.txt")).replace("\r\n", "\n");
         assertTrue(log.contains("1 --> 20\n2 --> 30\n"));
-        String[] entries = log.split("(?=ExeStack:)");
+        String[] entries = log.split("(?<=\\n)(?=Id: )");
         String lastState = entries[entries.length - 1];
         assertTrue(lastState.contains("Heap:\n2 --> 30\n"));
         assertFalse(lastState.contains("1 --> 20"));
@@ -245,18 +243,16 @@ class ControllerTest {
     @Test
     void unsafeGarbageCollectionDropsNestedReferenceTarget() throws MyException {
         PrgState state = PrgState.of(nestedReferenceProgram());
-        Controller controller = new Controller(
-                new Repository(state, dir.resolve("unsafe-log.txt").toString()), false);
 
         for (int step = 0; step < 10; step++) {
-            controller.oneStep(state);
+            state.oneStep();
             state.getHeap().setContent(GarbageCollector.unsafeGarbageCollector(
                     GarbageCollector.getAddrFromSymTable(state.getSymTable().toMap().values()),
                     state.getHeap().getContent()));
         }
 
         ExpressionException exception = assertThrows(ExpressionException.class,
-                () -> controller.oneStep(state));
+                state::oneStep);
         assertEquals("rH: address 1 is not in the heap", exception.getMessage());
     }
 
