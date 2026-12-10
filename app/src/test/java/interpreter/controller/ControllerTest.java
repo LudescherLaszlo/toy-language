@@ -25,8 +25,10 @@ import interpreter.model.exp.ValueExp;
 import interpreter.model.exp.VarExp;
 import interpreter.model.stmt.AssignStmt;
 import interpreter.model.stmt.CompStmt;
+import interpreter.model.stmt.ForkStmt;
 import interpreter.model.stmt.IStmt;
 import interpreter.model.stmt.NewStmt;
+import interpreter.model.stmt.NopStmt;
 import interpreter.model.stmt.OpenRFileStmt;
 import interpreter.model.stmt.PrintStmt;
 import interpreter.model.stmt.VarDeclStmt;
@@ -45,7 +47,7 @@ class ControllerTest {
 
     private PrgState state;
 
-    private PrgState run(IStmt program) throws MyException {
+    private PrgState run(IStmt program) throws Exception {
         state = PrgState.of(program);
         new Controller(new Repository(state, dir.resolve("log.txt").toString()), false).allStep();
         return state;
@@ -61,7 +63,7 @@ class ControllerTest {
     }
 
     @Test
-    void example1PrintsTwo() throws MyException {
+    void example1PrintsTwo() throws Exception {
         PrgState state = run(Examples.EX1);
         assertTrue(state.getExeStack().isEmpty());
         
@@ -70,7 +72,7 @@ class ControllerTest {
     }
 
     @Test
-    void example2PrintsEighteen() throws MyException {
+    void example2PrintsEighteen() throws Exception {
         PrgState state = run(Examples.EX2);
         assertTrue(state.getExeStack().isEmpty());
         
@@ -79,7 +81,7 @@ class ControllerTest {
     }
 
     @Test
-    void example3PrintsTwo() throws MyException {
+    void example3PrintsTwo() throws Exception {
         PrgState state = run(Examples.EX3);
         assertTrue(state.getExeStack().isEmpty());
         
@@ -88,13 +90,13 @@ class ControllerTest {
     }
 
     @Test
-    void allStepLogsEveryStateInSectionOrder() throws MyException, IOException {
+    void allStepLogsEveryStateInSectionOrder() throws Exception {
         PrgState state = run(Examples.EX1);
         String log = Files.readString(dir.resolve("log.txt")).replace("\r\n", "\n");
         String[] entries = log.split("(?<=\\n)(?=Id: )");
 
-        assertEquals(11, entries.length);
-        assertEquals(11, log.split("ExeStack:", -1).length - 1);
+        assertEquals(10, entries.length);
+        assertEquals(10, log.split("ExeStack:", -1).length - 1);
         for (String entry : entries) {
             assertTrue(entry.indexOf("ExeStack:") < entry.indexOf("SymTable:"));
             assertTrue(entry.indexOf("SymTable:") < entry.indexOf("Out:"));
@@ -136,14 +138,14 @@ class ControllerTest {
     }
 
     @Test
-    void example5PrintsFive() throws MyException {
+    void example5PrintsFive() throws Exception {
         PrgState state = run(Examples.EX5);
 
         assertEquals(List.of(new IntValue(5)), state.getOut().toList());
     }
 
     @Test
-    void example6AllocatesNestedReferences() throws MyException {
+    void example6AllocatesNestedReferences() throws Exception {
         PrgState state = run(Examples.EX6);
 
         assertEquals(List.of(
@@ -158,7 +160,7 @@ class ControllerTest {
     }
 
     @Test
-    void example7ReadsNestedReferences() throws MyException {
+    void example7ReadsNestedReferences() throws Exception {
         PrgState state = run(Examples.EX7);
 
         assertEquals(List.of(new IntValue(20), new IntValue(25)), state.getOut().toList());
@@ -171,7 +173,7 @@ class ControllerTest {
     }
 
     @Test
-    void example8WritesHeapValue() throws MyException {
+    void example8WritesHeapValue() throws Exception {
         PrgState state = run(Examples.EX8);
 
         assertEquals(List.of(new IntValue(20), new IntValue(35)), state.getOut().toList());
@@ -180,7 +182,7 @@ class ControllerTest {
     }
 
     @Test
-    void example9KeepsNestedReferenceTargetInLastLoggedState() throws MyException, IOException {
+    void example9KeepsNestedReferenceTargetInLastLoggedState() throws Exception {
         PrgState state = run(Examples.EX9);
 
         assertEquals(List.of(new IntValue(20)), state.getOut().toList());
@@ -192,7 +194,7 @@ class ControllerTest {
     }
 
     @Test
-    void example10CountsDownThroughWhile() throws MyException {
+    void example10CountsDownThroughWhile() throws Exception {
         PrgState state = run(Examples.EX10);
 
         assertEquals(List.of(
@@ -201,7 +203,7 @@ class ControllerTest {
     }
 
     @Test
-    void example11CollectsUnreachableHeapLocation() throws MyException, IOException {
+    void example11CollectsUnreachableHeapLocation() throws Exception {
         PrgState state = run(Examples.EX11);
 
         assertEquals(List.of(new IntValue(30)), state.getOut().toList());
@@ -216,7 +218,7 @@ class ControllerTest {
     }
 
     @Test
-    void whileRunsThroughControllerAndRepository() throws MyException, IOException {
+    void whileRunsThroughControllerAndRepository() throws Exception {
         PrgState state = run(countdownProgram(3));
 
         assertTrue(state.getExeStack().isEmpty());
@@ -226,7 +228,7 @@ class ControllerTest {
     }
 
     @Test
-    void whileRunsExactlyOnceWhenInitiallyOne() throws MyException {
+    void whileRunsExactlyOnceWhenInitiallyOne() throws Exception {
         PrgState state = run(countdownProgram(1));
 
         assertEquals(List.of(new IntValue(1)), state.getOut().toList());
@@ -234,7 +236,7 @@ class ControllerTest {
     }
 
     @Test
-    void safeGarbageCollectionPreservesNestedReferences() throws MyException {
+    void safeGarbageCollectionPreservesNestedReferences() throws Exception {
         PrgState state = run(nestedReferenceProgram());
 
         assertEquals(List.of(new IntValue(20)), state.getOut().toList());
@@ -257,11 +259,95 @@ class ControllerTest {
     }
 
     @Test
-    void openingMissingFileThrowsStatementException() {
+    void openingMissingFileThrowsStatementException() throws Exception {
         IStmt program = new OpenRFileStmt(
                 new ValueExp(new StringValue(dir.resolve("missing.txt").toString())));
 
         assertThrows(StatementException.class, () -> run(program));
+    }
+
+    @Test
+    void removeCompletedPrgKeepsActiveStatesAndReturnsMutableCopy() throws ADTException {
+        PrgState active = PrgState.of(new NopStmt());
+        PrgState completed = PrgState.of(new NopStmt());
+        completed.getExeStack().pop();
+        List<PrgState> input = List.of(active, completed);
+
+        List<PrgState> remaining = new Controller(
+                new Repository(active, dir.resolve("log.txt").toString()), false)
+                .removeCompletedPrg(input);
+
+        assertEquals(List.of(active), remaining);
+        remaining.add(completed);
+        assertEquals(List.of(active, completed), input);
+        assertEquals(2, remaining.size());
+    }
+
+    @Test
+    void forkRunsBothThreadsAndKeepsTheirSymbolTablesSeparate() throws Exception {
+        IStmt child = new CompStmt(
+                new AssignStmt("v", new ValueExp(new IntValue(2))),
+                new PrintStmt(new VarExp("v")));
+        IStmt program = new CompStmt(
+                new VarDeclStmt("v", new IntType()),
+                new CompStmt(
+                        new AssignStmt("v", new ValueExp(new IntValue(1))),
+                        new CompStmt(new ForkStmt(child), new PrintStmt(new VarExp("v")))));
+        state = PrgState.of(program);
+        Repository repository = new Repository(state, dir.resolve("fork-log.txt").toString());
+
+        new Controller(repository, false).allStep();
+
+        assertEquals(List.of("1", "2"), state.getOut().toList().stream()
+                .map(Object::toString).sorted().toList());
+        assertEquals(new IntValue(1), state.getSymTable().lookup("v"));
+        PrgState childState = repository.getPrgList().stream()
+                .filter(prg -> prg.getId() != state.getId())
+                .findFirst().orElseThrow();
+        assertEquals(new IntValue(2), childState.getSymTable().lookup("v"));
+    }
+
+    @Test
+    void workerStatementExceptionIsReportedWithoutWrapping() throws Exception {
+        IStmt program = new ForkStmt(
+                new AssignStmt("v", new ValueExp(new IntValue(1))));
+        state = PrgState.of(program);
+        Controller controller = new Controller(
+                new Repository(state, dir.resolve("worker-error-log.txt").toString()), false);
+
+        assertThrows(StatementException.class, controller::allStep);
+    }
+
+    @Test
+    void garbageCollectionUsesRootsFromAllThreads() throws Exception {
+        IStmt child = new CompStmt(new NopStmt(),
+                new CompStmt(new NopStmt(),
+                        new PrintStmt(new ReadHeapExp(new VarExp("v")))));
+        IStmt program = new CompStmt(
+                new VarDeclStmt("v", new RefType(new IntType())),
+                new CompStmt(
+                        new NewStmt("v", new ValueExp(new IntValue(20))),
+                        new CompStmt(new ForkStmt(child),
+                                new NewStmt("v", new ValueExp(new IntValue(30))))));
+        PrgState result = run(program);
+
+        assertEquals(List.of(new IntValue(20)), result.getOut().toList());
+    }
+
+    @Test
+    void forkExecutionLogContainsEachThreadId() throws Exception {
+        IStmt program = new CompStmt(
+                new ForkStmt(new NopStmt()),
+                new NopStmt());
+        run(program);
+
+        String log = Files.readString(dir.resolve("log.txt"));
+        long distinctIds = log.lines()
+                .filter(line -> line.startsWith("Id: "))
+                .map(line -> line.substring("Id: ".length()))
+                .distinct()
+                .count();
+        assertTrue(distinctIds >= 2);
     }
 
     private IStmt countdownProgram(int start) {
