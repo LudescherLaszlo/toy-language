@@ -11,24 +11,28 @@ import interpreter.exceptions.RepositoryException;
 import interpreter.model.PrgState;
 
 public class Repository implements IRepository {
-    private final List<PrgState> programStates;
+    private List<PrgState> programStates;
     private final String logFilePath;
 
     public Repository(PrgState initialState, String logFilePath) {
-        this.programStates = new ArrayList<>();
-        this.programStates.add(initialState);
+        this.programStates = new ArrayList<>(List.of(initialState));
         this.logFilePath = logFilePath;
     }
 
     @Override
-    public PrgState getCrtPrg() {
-        return programStates.get(0);
+    public List<PrgState> getPrgList() {
+        return new ArrayList<>(programStates);
     }
 
     @Override
-    public void logPrgStateExec() throws MyException {
+    public void setPrgList(List<PrgState> prgList) {
+        programStates = new ArrayList<>(prgList);
+    }
+
+    @Override
+    public void logPrgStateExec(PrgState state) throws MyException {
         try (PrintWriter logFile = new PrintWriter(new BufferedWriter(new FileWriter(logFilePath, true)))) {
-            logFile.println(getCrtPrg().toLogString());
+            logFile.println(state.toLogString());
         } catch (IOException e) {
             throw new RepositoryException("cannot write the log file " + logFilePath + ": " + e.getMessage());
         }
